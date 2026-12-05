@@ -29,7 +29,6 @@
 #define BGS_DIR          BASE_DIR "/backgrounds"
 #define ACTIVE_FONT_FILE BASE_DIR "/active_font.txt"
 #define ACTIVE_BG_FILE   BASE_DIR "/active_bg.txt"
-#define BOOT_TARGET      "/mnt/data/boot-target"
 #define BOOT_ID          "custboot"
 #define BOOT_DIR         "/mnt/mmc/." BOOT_ID
 #define BOOT_Q2APP       BOOT_DIR "/q2app"
@@ -255,16 +254,13 @@ static void remove_boot_shim(void) {
     rmdir(BOOT_DIR);
 }
 
-static void update_boot_target(void) {
+static void sync_boot_shim(void) {
     char af[256], ab[256];
     read_line_file(ACTIVE_FONT_FILE, af, sizeof(af));
     read_line_file(ACTIVE_BG_FILE, ab, sizeof(ab));
     if (af[0] || ab[0]) {
         ensure_boot_shim();
-        FILE *b = fopen(BOOT_TARGET, "w");
-        if (b) { fprintf(b, "%s\n", BOOT_ID); fclose(b); }
     } else {
-        unlink(BOOT_TARGET);
         remove_boot_shim();
     }
 }
@@ -329,8 +325,10 @@ static void handle_client(int cfd) {
                    "Fonts", af[0] ? af : "Stock", "");
         append_row(resp, sizeof(resp), &pos, "list", "backgrounds",
                    "Now Playing Background", ab[0] ? ab : "Stock (Solid Color)", "");
+        append_row(resp, sizeof(resp), &pos, "info", "",
+                   "Auto-apply on boot", "Set Power -> Boot to -> Customizer Boot", "");
         append_row(resp, sizeof(resp), &pos, "action", "reboot_apply",
-                   "Restart to Apply Changes", "Reboot Q2 to apply all changes", "");
+                   "Restart to Apply Changes", "Reboot Q2 (uses Boot to setting)", "");
     } else if (strcmp(op, "fonts") == 0) {
         char af[256];
         read_line_file(ACTIVE_FONT_FILE, af, sizeof(af));
@@ -385,7 +383,7 @@ static void handle_client(int cfd) {
     } else if (strcmp(op, "set_font") == 0) {
         if (strcmp(arg, "__stock__") == 0) {
             unlink(ACTIVE_FONT_FILE);
-            update_boot_target();
+            sync_boot_shim();
             append_str(resp, sizeof(resp), &pos, id);
             append_str(resp, sizeof(resp), &pos, "\tok\tSaved (Restart to apply)\t\n");
         } else if (safe_name(arg) && is_font_file(arg)) {
@@ -394,7 +392,7 @@ static void handle_client(int cfd) {
             if (file_exists(full)) {
                 FILE *f = fopen(ACTIVE_FONT_FILE, "w");
                 if (f) { fprintf(f, "%s\n", arg); fclose(f); }
-                update_boot_target();
+                sync_boot_shim();
                 append_str(resp, sizeof(resp), &pos, id);
                 append_str(resp, sizeof(resp), &pos, "\tok\tSaved (Restart to apply)\t\n");
             } else {
@@ -408,7 +406,7 @@ static void handle_client(int cfd) {
     } else if (strcmp(op, "set_bg") == 0) {
         if (strcmp(arg, "__stock__") == 0) {
             unlink(ACTIVE_BG_FILE);
-            update_boot_target();
+            sync_boot_shim();
             append_str(resp, sizeof(resp), &pos, id);
             append_str(resp, sizeof(resp), &pos, "\tok\tSaved (Restart to apply)\t\n");
         } else if (safe_name(arg) && is_bg_file(arg)) {
@@ -417,7 +415,7 @@ static void handle_client(int cfd) {
             if (file_exists(full)) {
                 FILE *f = fopen(ACTIVE_BG_FILE, "w");
                 if (f) { fprintf(f, "%s\n", arg); fclose(f); }
-                update_boot_target();
+                sync_boot_shim();
                 append_str(resp, sizeof(resp), &pos, id);
                 append_str(resp, sizeof(resp), &pos, "\tok\tSaved (Restart to apply)\t\n");
             } else {
