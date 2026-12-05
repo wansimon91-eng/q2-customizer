@@ -1,21 +1,24 @@
 # Q2 Customizer (`q2-customizer`)
 
-A lightweight **Q2 Pod** card app for **Shanling Q2** that lets you switch **custom fonts** and **Now Playing background images** directly on the device—no firmware flashing required.
+A lightweight, single-folder **Q2 Pod** card app (`takeover=1`) for **Shanling Q2** that lets you switch **custom fonts** and **Now Playing background images** and apply them automatically on every boot—with zero external folders, zero `/mnt/data/boot-target` writes, and full preservation of firmware translations.
 
-## Features
-- **Fonts**: Place any compatible TrueType (`.ttf`) font into `.customizer/fonts/` and switch between them (or restore **Stock Font**). Only replaces `default.ttf` via `mount --bind`, preserving native `bold.ttf` / `classic-light.ttf`.
-- **Now Playing Background**: Place `.png` / `.jpg` backgrounds (recommended `375 × 288`) into `.customizer/backgrounds/` and switch between them or **Stock (Solid Color)**.
-  - **On-device thumbnail previews**: Automatically decodes and generates `128 × 128` JPEG thumbnails on the Q2 using `stb_image` + `stb_image_write` for Q2 Pod's native `art` list view.
-  - **True-color rendering**: Binds to `menu_coverflowdown.png` so Minimal theme preserves original RGB colors without monochrome desaturation.
-- **Respects your `Boot to` setting**: Never modifies `/mnt/data/boot-target` or overwrites Rockbox / RockWheel boot choices.
-  - To auto-apply on every boot, manually choose **System settings → Power → Boot to → Customizer Boot** after selecting your font or background.
+## How It Works (Single-Folder Lifecycle)
+Everything lives strictly inside `.customizer/`—App Store Install and Remove are 100% self-contained with zero leftover folders or orphan `Boot to` entries:
+- **At boot** (when the user explicitly chooses **System settings → Power → Boot to → Customizer**): `S90play` runs `q2-customizer` before `/tmp/q2-bt` exists. `q2-customizer` applies your saved bind mounts in `< 0.2 s` and exits immediately into Q2 Pod.
+- **From Library → Apps → Customizer** (when `/tmp/q2-bt` exists): `q2-customizer` opens a clean full-screen `/dev/fb0` selector (with live Now Playing background preview), saves your selection, applies the bind mounts, and returns straight into Q2 Pod.
+- **Never modifies `/mnt/data/boot-target`**: Existing Rockbox / RockWheel `Boot to` choices are never overwritten.
+- **Preserves Now Playing layout & translations**: Patches the device's live `/release/assets/default/raw/ui/playing_page.bin` at runtime—injecting only the root window's `bg_image` properties while keeping every child widget and `tr_text` translation byte-for-byte intact. *(Now Playing custom backgrounds apply to **Minimal** and **Modern** themes only.)*
+
+## Controls (In-App Menu)
+- **Prev / Next buttons** (or touch wheel): Move selection up / down
+- **Centre button**: Open submenu / pick font or background
+- **Back button**: Return to menu / Save, apply & return to Q2 Pod
 
 ## Installation
-1. Install from **Library → App Store** (or unzip `q2-customizer-v1.0.1.zip` to the root of your microSD card so `.customizer/q2-customizer` exists).
-2. Drop your own `.ttf` fonts into `.customizer/fonts/` and custom images into `.customizer/backgrounds/`.
-3. Open **Library → Apps → Customizer** on your Q2, pick your font/background, and select **System settings → Power → Boot to → Customizer Boot** if you want it applied automatically on boot.
-
-> **Safe fallback:** Hold **Play/Pause** at power-on (or remove the SD card) to bypass custom boot mounts and boot straight into stock Q2 Pod.
+1. Install from **Library → App Store** (or unzip `q2-customizer-v1.1.0.zip` to the root of your microSD card).
+2. Drop your own `.ttf` fonts into `.customizer/fonts/` and `.png` / `.jpg` images (recommended `375 × 288`) into `.customizer/backgrounds/`.
+3. Open **Library → Apps → Customizer** to pick your font/background.
+4. *(Optional, for auto-apply on every boot)*: Go to **System settings → Power → Boot to → Customizer**. Hold **Play/Pause** at power-on to skip anytime.
 
 ## Building from Source
 Requires [Zig](https://ziglang.org/) (0.17+):
